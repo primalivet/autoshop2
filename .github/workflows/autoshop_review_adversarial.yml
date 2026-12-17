@@ -73,3 +73,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BODY_FILE: ${{ steps.agent-review.outputs.file }}
         run: gh pr review "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --comment --body-file "$BODY_FILE"
+      - name: Check verdict
+        uses: primalivet/autoshop2/actions/verdict@feat/add_reviewers
+        with:
+          file: ${{ steps.agent-review.outputs.file }}

@@ -52,4 +52,15 @@ runs:
         if [[ -n "$EXTRA_DIMENSIONS" ]]; then
           printf '\n## Additional dimensions\n\n%s\n' "$EXTRA_DIMENSIONS" >> "$out"
         fi
+        {
+          echo
+          echo "## Verdict"
+          echo
+          echo "End your review with exactly one of these as the last line, and nothing after it:"
+          echo
+          echo "VERDICT: PASS"
+          echo "VERDICT: FAIL"
+          echo
+          echo "Use FAIL when the instructions above say the review fails."
+        } >> "$out"
         echo "file=$out" >> "$GITHUB_OUTPUT"

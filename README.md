@@ -55,6 +55,8 @@ Pick the reviews you want. Each runs as its own job, in parallel.
 
 Pull requests from forks are skipped.
 
+A review with blocking findings fails its check.
+
 ## Inputs
 
 | Input | Required | Description |
