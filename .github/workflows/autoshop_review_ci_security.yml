@@ -52,7 +52,7 @@ jobs:
         run: gh pr diff "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/pr.diff"
       - name: Build prompt
         id: prompt
-        uses: primalivet/autoshop2/actions/review@main
+        uses: primalivet/autoshop2/actions/review@feat/add_reviewers
         with:
           review: ci-security
           extra-dimensions: ${{ inputs.extra-dimensions }}
@@ -60,7 +60,7 @@ jobs:
           pr-number: ${{ github.event.pull_request.number }}
       - name: Agent review
         id: agent-review
-        uses: primalivet/autoshop2/actions/openrouter-pi@main
+        uses: primalivet/autoshop2/actions/openrouter-pi@feat/add_reviewers
         with:
           token: ${{ steps.app-token.outputs.token }}
           openrouter-api-key: ${{ secrets.openrouter-api-key }}
