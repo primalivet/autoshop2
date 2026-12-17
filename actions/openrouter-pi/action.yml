@@ -1,0 +1,47 @@
+name: openrouter-pi
+description: Run pi-agent against an OpenRouter model and output the result file
+
+inputs:
+  token:
+    required: true
+  openrouter-api-key: 
+    required: true
+  model:
+    required: true
+  prompt:
+    default: ""
+  pi-args:
+    default: ""
+  node-version:
+    default: 24
+  pi-version:
+    default: 1.10.0
+
+outputs:
+  file:
+    value: ${{ steps.agent.outputs.file }}
+
+runs:
+  using: composite
+  steps:
+  - uses: actions/setup-node@v7
+    with:
+      node-version: ${{ inputs.node-version }}
+      token: ${{ inputs.token }}
+  - name: Install pi-agent
+    env:
+      PI_VERSION: ${{ inputs.pi-version }}
+    shell: bash
+    run: npm install -g "@earendil-works/pi-coding-agent@${PI_VERSION}" 
+  - name: Run pi-agent
+    id: agent
+    shell: bash
+    env:
+      OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key }}
+      MODEL: ${{ inputs.model }}
+      PROMPT: ${{ inputs.prompt }}
+      ARGS: ${{ inputs.pi-args }}
+    run: |
+      OUT="$RUNNER_TEMP/pi-output-$RANDOM.md"
+      pi -p --provider openrouter --model "$MODEL" $ARGS "$PROMPT" | tee "$OUT"
+      echo "file=$OUT" >> "$GITHUB_OUTPUT"
