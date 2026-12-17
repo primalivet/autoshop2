@@ -8,8 +8,9 @@ inputs:
     required: true
   model:
     required: true
-  prompt:
-    default: ""
+  prompt_file:
+    description: Path to the file with the prompt
+    required: true
   pi-args:
     default: ""
   node-version:
@@ -39,9 +40,9 @@ runs:
     env:
       OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key }}
       MODEL: ${{ inputs.model }}
-      PROMPT: ${{ inputs.prompt }}
+      PROMPT_FILE: ${{ inputs.prompt_file }}
       ARGS: ${{ inputs.pi-args }}
     run: |
       OUT="$RUNNER_TEMP/pi-output-$RANDOM.md"
-      pi -p --provider openrouter --model "$MODEL" $ARGS "$PROMPT" | tee "$OUT"
+      pi -p --provider openrouter --model "$MODEL" $ARGS "@$PROMPT_FILE" | tee "$OUT"
       echo "file=$OUT" >> "$GITHUB_OUTPUT"
