@@ -1,0 +1,23 @@
+name: verdict
+description: Fail when a review ends with VERDICT FAIL, or has no verdict
+
+inputs:
+  file:
+    description: Path to the review output
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Check verdict
+      shell: bash
+      env:
+        FILE: ${{ inputs.file }}
+      run: |
+        # Last non-empty line, without markdown emphasis or surrounding whitespace
+        verdict=$(grep -v '^[[:space:]]*$' "$FILE" | tail -n 1 | tr -d '*`\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+        case "$verdict" in
+          "VERDICT: PASS") echo "Review passed" ;;
+          "VERDICT: FAIL") echo "::error::Review failed, see the review comment on the PR"; exit 1 ;;
+          *) echo "::error::No verdict found in the review output (last line: '$verdict')"; exit 1 ;;
+        esac
