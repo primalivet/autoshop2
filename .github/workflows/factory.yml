@@ -11,9 +11,9 @@ jobs:
     uses: ./.github/workflows/autoshop_review_ci_security.yml
     with: &review-inputs
       model: z-ai/glm-5.3
-      app-client-id: ${{ vars.APP_CLIENT_ID }}
+      app-client-id: ${{ vars.REVIEW_APP_CLIENT_ID }}
     secrets: &review-secrets
-      app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
+      app-private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
       openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
 
   adversarial:
