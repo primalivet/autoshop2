@@ -30,10 +30,13 @@ runs:
       env:
         OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key }}
         PROMPT: ${{ inputs.prompt }}
-        OUTPUT_FILE: ${{ runner.temp }}/pi-output.md
       run: |
+        # A unique file per run, so two runs in one job don't overwrite each other.
+        OUTPUT_FILE=$(mktemp "$RUNNER_TEMP/pi-output-XXXXXX")
+        # Ignore anything the PR checkout could add: project files, AGENTS.md, extensions, skills.
         pi -p --provider openrouter --model deepseek/deepseek-v4.1-flash \
-          --tools read,grep,find,ls --no-approve --no-session \
+          --tools read,grep,find,ls --no-session \
+          --no-approve --no-context-files --no-extensions --no-skills \
           -- "$PROMPT" | tee "$OUTPUT_FILE"
         if [[ ! -s "$OUTPUT_FILE" ]]; then
           echo "::error::pi wrote no output"
