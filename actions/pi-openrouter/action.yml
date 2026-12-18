@@ -22,7 +22,21 @@ runs:
         node-version: 24
     - name: Install pi-agent
       shell: bash
-      # A PR-added .npmrc can't redirect this install. .npmrc does not affect global mode as per official docs.
+      # Per-project config file 
+      # https://docs.npmjs.com/cli/v9/configuring-npm/npmrc?v=true#per-project-config-file
+      #
+      # When working locally in a project, a .npmrc file in the root of the
+      # project (ie, a sibling of node_modules and package.json) will set
+      # config values specific to this project.
+      #
+      # Note that this only applies to the root of the project that you're
+      # running npm in. It has no effect when your module is published. For
+      # example, you can't publish a module that forces itself to install
+      # globally, or in a different location.
+      #
+      # Additionally, this file is not read in global mode, such as when
+      # running npm install -g.
+      #
       run: npm install -g "@earendil-works/pi-coding-agent@1.10.0"
     - name: Run pi-agent
       id: run
