@@ -10,7 +10,7 @@ jobs:
     if: ${{ ! github.event.pull_request.draft }}
     uses: ./.github/workflows/autoshop_review_ci_security.yml
     with: &review-inputs
-      model: deepseek/deepseek-v4.1-flash # TODO: temporary cheap model
+      model: deepseek/deepseek-v4.1-flash
       app-client-id: ${{ vars.REVIEW_APP_CLIENT_ID }}
     secrets: &review-secrets
       app-private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
