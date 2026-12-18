@@ -6,10 +6,6 @@ on:
       app-client-id:
         type: string
         required: true
-      agent-run-file:
-        description: Optional path to your own agent bash script. Empty = bundled default
-        type: string
-        default: ""
       extra-dimensions:
         description: Optional free text appended to the bundled prompt as extra review dimensions
         type: string
@@ -17,7 +13,7 @@ on:
     secrets:
       app-private-key:
         required: true
-      model-api-key:
+      openrouter-api-key:
         required: true
 
 jobs:
@@ -44,36 +40,29 @@ jobs:
         with:
           token: ${{ steps.app-token.outputs.token }}
           persist-credentials: false
-      - name: Prepare context
-        id: prepare-context
-        shell: bash
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh pr diff "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/pr.diff"
-      - name: Build prompt
-        id: prompt
-        uses: primalivet/autoshop2/actions/review@main
+      - name: Setup
+        id: setup
+        uses: primalivet/autoshop2/actions/setup@feat/composable-actions
         with:
+          token: ${{ steps.app-token.outputs.token }}
           review: ci-security
           extra-dimensions: ${{ inputs.extra-dimensions }}
           repository: ${{ github.repository }}
           pr-number: ${{ github.event.pull_request.number }}
       - name: Agent review
         id: agent-review
-        uses: primalivet/autoshop2/actions/agent@main
+        uses: primalivet/autoshop2/actions/pi-openrouter@feat/composable-actions
         with:
-          run-file: ${{ inputs.agent-run-file }}
-          prompt-file: ${{ steps.prompt.outputs.file }}
-          diff-file: ${{ runner.temp }}/pr.diff
-          model-api-key: ${{ secrets.model-api-key }}
+          prompt: ${{ steps.setup.outputs.prompt }}
+          openrouter-api-key: ${{ secrets.openrouter-api-key }}
       - name: Submit review
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          BODY_FILE: ${{ steps.agent-review.outputs.file }}
-        run: gh pr review "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --comment --body-file "$BODY_FILE"
-      - name: Check verdict
-        uses: primalivet/autoshop2/actions/verdict@main
+        uses: primalivet/autoshop2/actions/submit@feat/composable-actions
         with:
-          file: ${{ steps.agent-review.outputs.file }}
+          token: ${{ steps.app-token.outputs.token }}
+          repository: ${{ github.repository }}
+          pr-number: ${{ github.event.pull_request.number }}
+          review-file: ${{ steps.agent-review.outputs.file }}
+      - name: Check verdict
+        uses: primalivet/autoshop2/actions/verdict@feat/composable-actions
+        with:
+          review-file: ${{ steps.agent-review.outputs.file }}

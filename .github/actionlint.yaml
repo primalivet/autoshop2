@@ -1,8 +1,13 @@
 paths:
-  .github/workflows/autoshop_*.yml:
+  .github/workflows/*.yml:
     ignore:
       # actionlint's bundled metadata for actions/create-github-app-token is out
       # of date: v3 has `client-id` and `app-id` is optional (deprecated).
       # TODO: Check if a newer actionlint fixes this and remove these ignores.
+      - 'input "client-id" is not defined'
+      - 'missing input "app-id"'
+  examples/review_app_token.yml:
+    ignore:
+      # Same outdated create-github-app-token metadata as above.
       - 'input "client-id" is not defined'
       - 'missing input "app-id"'

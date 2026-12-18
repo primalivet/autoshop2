@@ -1,0 +1,51 @@
+name: Review (Claude Code)
+
+# Example of composing the autoshop actions with your own agent, here
+# claude-code-action. Any agent works as long as it returns the review as a
+# string or a file.
+# Copy it to .github/workflows/ in your repository to use it.
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+jobs:
+  adversarial:
+    if: ${{ ! github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Setup
+        id: setup
+        uses: primalivet/autoshop2/actions/setup@feat/composable-actions
+        with:
+          review: adversarial
+          repository: ${{ github.repository }}
+          pr-number: ${{ github.event.pull_request.number }}
+      - name: Agent review
+        id: agent-review
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: ${{ steps.setup.outputs.prompt }}
+          claude_args: |
+            --model claude-opus-5-5
+            --allowedTools "Read,Grep,Glob"
+            --add-dir ${{ runner.temp }}
+            --json-schema '{"type":"object","properties":{"review":{"type":"string","description":"The full review in markdown, ending with the VERDICT line"}},"required":["review"]}'
+      - name: Submit review
+        uses: primalivet/autoshop2/actions/submit@feat/composable-actions
+        with:
+          repository: ${{ github.repository }}
+          pr-number: ${{ github.event.pull_request.number }}
+          review: ${{ fromJSON(steps.agent-review.outputs.structured_output).review }}
+      - name: Check verdict
+        uses: primalivet/autoshop2/actions/verdict@feat/composable-actions
+        with:
+          review: ${{ fromJSON(steps.agent-review.outputs.structured_output).review }}

@@ -1,0 +1,40 @@
+name: submit
+description: Post a review as a pull request review comment
+
+inputs:
+  token:
+    description: GitHub token that can write pull request reviews. Defaults to the workflow's GITHUB_TOKEN
+    default: ${{ github.token }}
+  repository:
+    description: Repository under review (owner/name)
+    required: true
+  pr-number:
+    description: Number of the pull request under review
+    required: true
+  review:
+    description: The review as a string. Set this or review-file
+    default: ""
+  review-file:
+    description: Path to the review. Set this or review
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Submit review
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPOSITORY: ${{ inputs.repository }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        REVIEW: ${{ inputs.review }}
+        REVIEW_FILE: ${{ inputs.review-file }}
+      run: |
+        if [[ -n "$REVIEW" && -z "$REVIEW_FILE" ]]; then
+          REVIEW_FILE="$RUNNER_TEMP/autoshop-submit-review.md"
+          printf '%s\n' "$REVIEW" > "$REVIEW_FILE"
+        elif [[ -z "$REVIEW_FILE" || -n "$REVIEW" ]]; then
+          echo "::error::Set exactly one of review or review-file"
+          exit 1
+        fi
+        gh pr review "$PR_NUMBER" --repo "$REPOSITORY" --comment --body-file "$REVIEW_FILE"

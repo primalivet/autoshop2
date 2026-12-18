@@ -6,18 +6,77 @@ on:
 
 jobs:
   ci-security:
-    permissions: {} # remove default token permissions
-    if: ${{ ! github.event.pull_request.draft }}
-    uses: ./.github/workflows/autoshop_review_ci_security.yml
-    with: &review-inputs
-      app-client-id: ${{ vars.REVIEW_APP_CLIENT_ID }}
-    secrets: &review-secrets
-      app-private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
-      model-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+    if: &if ${{ ! github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions: {} # the app token carries the permissions
+    concurrency:
+      group: factory-ci-security-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - &mint
+        name: Mint token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.REVIEW_APP_CLIENT_ID }}
+          private-key: ${{ secrets.REVIEW_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: read
+          permission-pull-requests: write
+      - &checkout
+        name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
+      - name: Setup
+        id: setup
+        uses: primalivet/autoshop2/actions/setup@feat/composable-actions
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          review: ci-security
+          repository: ${{ github.repository }}
+          pr-number: ${{ github.event.pull_request.number }}
+      - &agent
+        name: Agent review
+        id: agent-review
+        uses: primalivet/autoshop2/actions/pi-openrouter@feat/composable-actions
+        with:
+          prompt: ${{ steps.setup.outputs.prompt }}
+          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+      - &submit
+        name: Submit review
+        uses: primalivet/autoshop2/actions/submit@feat/composable-actions
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          repository: ${{ github.repository }}
+          pr-number: ${{ github.event.pull_request.number }}
+          review-file: ${{ steps.agent-review.outputs.file }}
+      - &verdict
+        name: Check verdict
+        uses: primalivet/autoshop2/actions/verdict@feat/composable-actions
+        with:
+          review-file: ${{ steps.agent-review.outputs.file }}
 
   adversarial:
-    permissions: {} # remove default token permissions
-    if: ${{ ! github.event.pull_request.draft }}
-    uses: ./.github/workflows/autoshop_review_adversarial.yml
-    with: *review-inputs
-    secrets: *review-secrets
+    if: *if
+    runs-on: ubuntu-latest
+    permissions: {}
+    concurrency:
+      group: factory-adversarial-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - *mint
+      - *checkout
+      - name: Setup
+        id: setup
+        uses: primalivet/autoshop2/actions/setup@feat/composable-actions
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          review: adversarial
+          repository: ${{ github.repository }}
+          pr-number: ${{ github.event.pull_request.number }}
+      - *agent
+      - *submit
+      - *verdict
