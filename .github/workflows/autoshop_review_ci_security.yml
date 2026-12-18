@@ -53,7 +53,7 @@ jobs:
         run: gh pr diff "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/pr.diff"
       - name: Build prompt
         id: prompt
-        uses: primalivet/autoshop2/actions/review@main
+        uses: primalivet/autoshop2/actions/review@feat/custom-agent
         with:
           review: ci-security
           extra-dimensions: ${{ inputs.extra-dimensions }}
@@ -61,7 +61,7 @@ jobs:
           pr-number: ${{ github.event.pull_request.number }}
       - name: Agent review
         id: agent-review
-        uses: primalivet/autoshop2/actions/agent@main
+        uses: primalivet/autoshop2/actions/agent@feat/custom-agent
         with:
           run-file: ${{ inputs.agent-run-file }}
           prompt-file: ${{ steps.prompt.outputs.file }}
@@ -74,6 +74,6 @@ jobs:
           BODY_FILE: ${{ steps.agent-review.outputs.file }}
         run: gh pr review "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --comment --body-file "$BODY_FILE"
       - name: Check verdict
-        uses: primalivet/autoshop2/actions/verdict@main
+        uses: primalivet/autoshop2/actions/verdict@feat/custom-agent
         with:
           file: ${{ steps.agent-review.outputs.file }}
