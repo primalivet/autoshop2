@@ -2,27 +2,29 @@
 
 AI reviews for pull requests, posted as PR review comments.
 
+A review is four actions in a row:
+
+```
+setup → pi-openrouter (or your own agent) → submit → verdict
+```
+
+| Action | What it does |
+|---|---|
+| `setup` | Fetches the PR diff and builds the review prompt |
+| `pi-openrouter` | Runs [pi-agent](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) with `deepseek/deepseek-v4.1-flash` on OpenRouter, with read-only tools |
+| `submit` | Posts the review as a PR review comment |
+| `verdict` | Fails the check when the review ends with `VERDICT: FAIL`, or has no verdict |
+
 ## Reviews
 
-| Review | Workflow |
+| Review | `setup` input |
 |---|---|
-| CI security | `autoshop_review_ci_security.yml` |
-| Adversarial | `autoshop_review_adversarial.yml` |
-
-## Setup
-
-1. Create a GitHub App with these permissions:
-   - Contents: read
-   - Pull requests: read and write
-2. Install it on your repository.
-3. Add to your repository:
-   - Variable `APP_CLIENT_ID`: the app's client ID
-   - Secret `APP_PRIVATE_KEY`: the app's private key
-   - Secret `OPENROUTER_API_KEY`: an OpenRouter API key (for the bundled agent)
+| CI security | `review: ci-security` |
+| Adversarial | `review: adversarial` |
 
 ## Usage
 
-`.github/workflows/review.yml`:
+Add an OpenRouter API key as the repository secret `OPENROUTER_API_KEY`, then add `.github/workflows/review.yml`:
 
 ```yaml
 name: Review
@@ -32,81 +34,115 @@ on:
     types: [opened, synchronize, ready_for_review]
 
 jobs:
-  ci-security:
-    permissions: {}
-    if: ${{ ! github.event.pull_request.draft }}
-    uses: primalivet/autoshop2/.github/workflows/autoshop_review_ci_security.yml@main
-    with: &review-inputs
-      app-client-id: ${{ vars.APP_CLIENT_ID }}
-    secrets: &review-secrets
-      app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
-      openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
-
   adversarial:
-    permissions: {}
-    if: ${{ ! github.event.pull_request.draft }}
-    uses: primalivet/autoshop2/.github/workflows/autoshop_review_adversarial.yml@main
-    with: *review-inputs
-    secrets: *review-secrets
+    if: ${{ ! github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Setup
+        id: setup
+        uses: primalivet/autoshop2/actions/setup@main
+        with:
+          review: adversarial
+          repository: ${{ github.repository }}
+          pr-number: ${{ github.event.pull_request.number }}
+      - name: Agent review
+        id: agent-review
+        uses: primalivet/autoshop2/actions/pi-openrouter@main
+        with:
+          prompt: ${{ steps.setup.outputs.prompt }}
+          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+      - name: Submit review
+        uses: primalivet/autoshop2/actions/submit@main
+        with:
+          repository: ${{ github.repository }}
+          pr-number: ${{ github.event.pull_request.number }}
+          review-file: ${{ steps.agent-review.outputs.file }}
+      - name: Check verdict
+        uses: primalivet/autoshop2/actions/verdict@main
+        with:
+          review-file: ${{ steps.agent-review.outputs.file }}
 ```
 
-Pick the reviews you want. Each runs as its own job, in parallel.
+Pull requests from forks and drafts are skipped. A review with blocking findings fails its check.
 
-Pull requests from forks are skipped.
-
-A review with blocking findings fails its check.
-
-## Inputs
-
-| Input | Required | Description |
-|---|---|---|
-| `app-client-id` | yes | GitHub App client ID |
-| `extra-dimensions` | no | Text added to the review prompt |
-
-| Secret | Description |
-|---|---|
-| `app-private-key` | GitHub App private key |
-| `openrouter-api-key` | OpenRouter API key |
-
-## Different app per review
-
-Give the job its own `with:` or `secrets:` instead of the `*` alias:
-
-```yaml
-  adversarial:
-    uses: primalivet/autoshop2/.github/workflows/autoshop_review_adversarial.yml@main
-    with:
-      app-client-id: ${{ vars.ADVERSARIAL_APP_CLIENT_ID }}
-    secrets:
-      app-private-key: ${{ secrets.ADVERSARIAL_APP_PRIVATE_KEY }}
-      openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
-```
-
-## Extra dimensions
-
-```yaml
-    with:
-      app-client-id: ${{ vars.APP_CLIENT_ID }}
-      extra-dimensions: |
-        - Terraform under infra/ must not widen IAM permissions.
-```
-
-## Your own agent
-
-The reviews run [pi-agent](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) with `deepseek/deepseek-v4.1-flash` on OpenRouter, with read-only tools.
-
-To use another agent, compose the actions yourself instead of calling the reusable workflows. See [`examples/`](examples/):
+## Examples
 
 | Example | |
 |---|---|
-| [`review_default.yml`](examples/review_default.yml) | The bundled agent, with the built-in `GITHUB_TOKEN` |
+| [`review_default.yml`](examples/review_default.yml) | The bundled agent, with the built-in `GITHUB_TOKEN` (the one above) |
 | [`review_app_token.yml`](examples/review_app_token.yml) | The bundled agent, with a GitHub App token |
 | [`review_extra_dimensions.yml`](examples/review_extra_dimensions.yml) | The bundled agent, with extra review dimensions |
 | [`review_claude.yml`](examples/review_claude.yml) | Claude Code as the agent |
 | [`review_anchors.yml`](examples/review_anchors.yml) | Two reviews in one workflow, sharing steps with YAML anchors |
 
-Any agent works as long as it writes a markdown review whose last line is `VERDICT: PASS` or `VERDICT: FAIL`. The prompt from the `setup` action already asks for this.
+Copy one to `.github/workflows/` in your repository.
+
+### App token
+
+With the built-in `GITHUB_TOKEN`, reviews are posted by `github-actions`. To post them as your own GitHub App:
+
+1. Create a GitHub App with these permissions:
+   - Contents: read
+   - Pull requests: read and write
+2. Install it on your repository.
+3. Add the variable `APP_CLIENT_ID` (the app's client ID) and the secret `APP_PRIVATE_KEY` (the app's private key).
+
+Then use [`review_app_token.yml`](examples/review_app_token.yml).
+
+## Actions
+
+### `setup`
+
+| Input | Required | Description |
+|---|---|---|
+| `review` | yes | Review to run, see [Reviews](#reviews) |
+| `repository` | yes | Repository under review (owner/name) |
+| `pr-number` | yes | Number of the pull request under review |
+| `extra-dimensions` | no | Text added to the review prompt |
+| `token` | no | GitHub token that can read the PR. Defaults to `GITHUB_TOKEN` |
+
+| Output | Description |
+|---|---|
+| `prompt` | The review prompt. It points the agent at the diff file and asks for the review as its final answer |
+| `diff-file` | Path to the PR diff |
+
+### `pi-openrouter`
+
+| Input | Required | Description |
+|---|---|---|
+| `prompt` | yes | The prompt |
+| `openrouter-api-key` | yes | OpenRouter API key |
+
+| Output | Description |
+|---|---|
+| `file` | Path to pi's output |
+
+### `submit`
+
+| Input | Required | Description |
+|---|---|---|
+| `repository` | yes | Repository under review (owner/name) |
+| `pr-number` | yes | Number of the pull request under review |
+| `review` or `review-file` | one of them | The review as a string, or a path to it |
+| `token` | no | GitHub token that can write PR reviews. Defaults to `GITHUB_TOKEN` |
+
+### `verdict`
+
+| Input | Required | Description |
+|---|---|---|
+| `review` or `review-file` | one of them | The review as a string, or a path to it |
+
+## Your own agent
+
+Replace `pi-openrouter` with any agent that takes the prompt from `setup` and returns a markdown review, as a string or a file, whose last line is `VERDICT: PASS` or `VERDICT: FAIL`. The prompt already asks for this. See [`review_claude.yml`](examples/review_claude.yml).
 
 ## Checks
 
-Each review shows as `<job id> / review`, e.g. `ci-security / review`. Use this name for required checks.
+Each review shows as its job id, e.g. `adversarial`. Use that name for required checks.

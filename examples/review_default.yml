@@ -1,8 +1,7 @@
 name: Review (default agent)
 
-# Example of composing the autoshop actions directly with the bundled agent,
-# without the reusable review workflows. Copy it to .github/workflows/ in your
-# repository to use it.
+# Example of the autoshop actions with the bundled agent and the built-in
+# GITHUB_TOKEN. Copy it to .github/workflows/ in your repository to use it.
 
 on:
   pull_request:
