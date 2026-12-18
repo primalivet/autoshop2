@@ -10,7 +10,8 @@ done
 
 MODEL=deepseek/deepseek-v4.1-flash
 
-npm install -g "@earendil-works/pi-coding-agent@1.10.0" >/dev/null
+# Install outside the PR checkout, so a PR-added .npmrc can't redirect the registry.
+(cd "$RUNNER_TEMP" && npm install -g "@earendil-works/pi-coding-agent@1.10.0" >/dev/null)
 
 OPENROUTER_API_KEY="$MODEL_API_KEY" pi -p --provider openrouter --model "$MODEL" \
   --tools read,grep,find,ls --no-approve --no-session \
