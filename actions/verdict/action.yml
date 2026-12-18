@@ -2,9 +2,12 @@ name: verdict
 description: Fail when a review ends with VERDICT FAIL, or has no verdict
 
 inputs:
-  file:
-    description: Path to the review output
-    required: true
+  review:
+    description: The review as a string. Set this or review-file
+    default: ""
+  review-file:
+    description: Path to the review. Set this or review
+    default: ""
 
 runs:
   using: composite
@@ -12,10 +15,18 @@ runs:
     - name: Check verdict
       shell: bash
       env:
-        FILE: ${{ inputs.file }}
+        REVIEW: ${{ inputs.review }}
+        REVIEW_FILE: ${{ inputs.review-file }}
       run: |
+        if [[ -n "$REVIEW" && -z "$REVIEW_FILE" ]]; then
+          REVIEW_FILE="$RUNNER_TEMP/autoshop-verdict-review.md"
+          printf '%s\n' "$REVIEW" > "$REVIEW_FILE"
+        elif [[ -z "$REVIEW_FILE" || -n "$REVIEW" ]]; then
+          echo "::error::Set exactly one of review or review-file"
+          exit 1
+        fi
         # Last non-empty line, without markdown emphasis or surrounding whitespace
-        verdict=$(grep -v '^[[:space:]]*$' "$FILE" | tail -n 1 | tr -d '*`\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+        verdict=$(grep -v '^[[:space:]]*$' "$REVIEW_FILE" | tail -n 1 | tr -d '*`\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
         case "$verdict" in
           "VERDICT: PASS") echo "Review passed" ;;
           "VERDICT: FAIL") echo "::error::Review failed, see the review comment on the PR"; exit 1 ;;

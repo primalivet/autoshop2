@@ -1,0 +1,56 @@
+name: Review (app token)
+
+# Example of the default flow with a token minted from GitHub App credentials,
+# so reviews are posted by your app instead of github-actions. Copy it to
+# .github/workflows/ in your repository to use it.
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review]
+
+jobs:
+  adversarial:
+    if: ${{ ! github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions: {} # the app token carries the permissions
+    steps:
+      - name: Mint token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: read
+          permission-pull-requests: write
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
+      - name: Setup
+        id: setup
+        uses: primalivet/autoshop2/actions/setup@feat/composable-actions
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          review: adversarial
+          repository: ${{ github.repository }}
+          pr-number: ${{ github.event.pull_request.number }}
+      - name: Agent review
+        id: agent-review
+        uses: primalivet/autoshop2/actions/pi-openrouter@feat/composable-actions
+        with:
+          prompt: ${{ steps.setup.outputs.prompt }}
+          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+      - name: Submit review
+        uses: primalivet/autoshop2/actions/submit@feat/composable-actions
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          repository: ${{ github.repository }}
+          pr-number: ${{ github.event.pull_request.number }}
+          review-file: ${{ steps.agent-review.outputs.file }}
+      - name: Check verdict
+        uses: primalivet/autoshop2/actions/verdict@feat/composable-actions
+        with:
+          review-file: ${{ steps.agent-review.outputs.file }}

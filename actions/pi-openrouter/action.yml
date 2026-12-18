@@ -1,0 +1,42 @@
+name: pi-openrouter
+description: Run pi-agent with read-only tools on an OpenRouter model
+
+inputs:
+  prompt:
+    description: The prompt
+    required: true
+  openrouter-api-key:
+    description: OpenRouter API key
+    required: true
+
+outputs:
+  file:
+    description: Path to pi's output
+    value: ${{ steps.run.outputs.file }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+    - name: Install pi-agent
+      shell: bash
+      # A PR-added .npmrc can't redirect this install. .npmrc does not affect global mode as per official docs.
+      run: npm install -g "@earendil-works/pi-coding-agent@1.10.0"
+    - name: Run pi-agent
+      id: run
+      shell: bash
+      env:
+        OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key }}
+        PROMPT: ${{ inputs.prompt }}
+        OUTPUT_FILE: ${{ runner.temp }}/pi-output.md
+      run: |
+        pi -p --provider openrouter --model deepseek/deepseek-v4.1-flash \
+          --tools read,grep,find,ls --no-approve --no-session \
+          -- "$PROMPT" | tee "$OUTPUT_FILE"
+        if [[ ! -s "$OUTPUT_FILE" ]]; then
+          echo "::error::pi wrote no output"
+          exit 1
+        fi
+        echo "file=$OUTPUT_FILE" >> "$GITHUB_OUTPUT"

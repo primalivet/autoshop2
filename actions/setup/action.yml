@@ -1,7 +1,10 @@
-name: review
-description: Build the prompt file for an autoshop review
+name: setup
+description: Fetch the PR diff and build the prompt file for an autoshop review
 
 inputs:
+  token:
+    description: GitHub token that can read the pull request. Defaults to the workflow's GITHUB_TOKEN
+    default: ${{ github.token }}
   review:
     description: Name of the bundled review prompt (file in prompts/ without .md), e.g. ci-security
     required: true
@@ -16,18 +19,33 @@ inputs:
     required: true
 
 outputs:
-  file:
-    description: Path to the built prompt file
-    value: ${{ steps.prompt.outputs.file }}
+  diff-file:
+    description: Path to the PR diff
+    value: ${{ steps.diff.outputs.file }}
+  prompt:
+    description: The built review prompt
+    value: ${{ steps.prompt.outputs.prompt }}
 
 runs:
   using: composite
   steps:
+    - name: Fetch diff
+      id: diff
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPOSITORY: ${{ inputs.repository }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+      run: |
+        out="$RUNNER_TEMP/pr.diff"
+        gh pr diff "$PR_NUMBER" --repo "$REPOSITORY" > "$out"
+        echo "file=$out" >> "$GITHUB_OUTPUT"
     - name: Build prompt
       id: prompt
       shell: bash
       env:
         REVIEW: ${{ inputs.review }}
+        DIFF_FILE: ${{ steps.diff.outputs.file }}
         EXTRA_DIMENSIONS: ${{ inputs.extra-dimensions }}
         REPOSITORY: ${{ inputs.repository }}
         PR_NUMBER: ${{ inputs.pr-number }}
@@ -44,8 +62,9 @@ runs:
           echo
           echo "REPO: $REPOSITORY"
           echo "PR NUMBER: $PR_NUMBER"
+          echo "PR DIFF: $DIFF_FILE"
           echo
-          echo "Review the attached PR diff by following the review instructions below."
+          echo "Review the PR diff by following the review instructions below."
           echo
           cat "$src"
         } > "$out"
@@ -54,7 +73,10 @@ runs:
         fi
         {
           echo
-          echo "## Verdict"
+          echo "## Output"
+          echo
+          echo "Your final answer is the review: markdown, posted as-is as a PR comment."
+          echo "Do not write files. Do not add anything before or after the review."
           echo
           echo "End your review with exactly one of these as the last line, and nothing after it:"
           echo
@@ -63,4 +85,10 @@ runs:
           echo
           echo "Use FAIL when the instructions above say the review fails."
         } >> "$out"
-        echo "file=$out" >> "$GITHUB_OUTPUT"
+        # Random delimiter, so the prompt's content can't end the output early.
+        delimiter="PROMPT_$(openssl rand -hex 16)"
+        {
+          echo "prompt<<$delimiter"
+          cat "$out"
+          echo "$delimiter"
+        } >> "$GITHUB_OUTPUT"

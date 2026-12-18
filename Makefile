@@ -4,3 +4,4 @@ check: actionlint
 
 actionlint:
 	actionlint
+	actionlint examples/*.yml
