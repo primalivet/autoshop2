@@ -3,12 +3,13 @@ name: autoshop / adversarial
 on:
   workflow_call:
     inputs:
-      model:
-        type: string
-        required: true
       app-client-id:
         type: string
         required: true
+      agent-run-file:
+        description: Optional path to your own agent bash script. Empty = bundled default
+        type: string
+        default: ""
       extra-dimensions:
         description: Optional free text appended to the bundled prompt as extra review dimensions
         type: string
@@ -16,7 +17,7 @@ on:
     secrets:
       app-private-key:
         required: true
-      openrouter-api-key:
+      model-api-key:
         required: true
 
 jobs:
@@ -60,13 +61,12 @@ jobs:
           pr-number: ${{ github.event.pull_request.number }}
       - name: Agent review
         id: agent-review
-        uses: primalivet/autoshop2/actions/openrouter-pi@main
+        uses: primalivet/autoshop2/actions/agent@main
         with:
-          token: ${{ steps.app-token.outputs.token }}
-          openrouter-api-key: ${{ secrets.openrouter-api-key }}
-          model: ${{ inputs.model }}
-          prompt_file: ${{ steps.prompt.outputs.file }}
-          pi-args: --tools read,grep,find,ls --no-approve --no-session @${{ runner.temp }}/pr.diff
+          run-file: ${{ inputs.agent-run-file }}
+          prompt-file: ${{ steps.prompt.outputs.file }}
+          diff-file: ${{ runner.temp }}/pr.diff
+          model-api-key: ${{ secrets.model-api-key }}
       - name: Submit review
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
