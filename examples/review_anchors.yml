@@ -32,10 +32,16 @@ jobs:
       - &agent
         name: Agent review
         id: agent-review
-        uses: primalivet/autoshop2/actions/pi-openrouter@main
+        uses: primalivet/autoshop2/actions/pi@main
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         with:
           prompt: ${{ steps.setup.outputs.prompt }}
-          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+          pi-args: |
+            --provider openrouter
+            --model deepseek/deepseek-v4.1-flash
+            --tools read,grep,find,ls
+            --no-session
       - &submit
         name: Submit review
         uses: primalivet/autoshop2/actions/submit@main

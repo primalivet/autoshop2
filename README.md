@@ -5,13 +5,13 @@ AI reviews for pull requests, posted as PR review comments.
 A review is four actions in a row:
 
 ```
-setup → pi-openrouter (or your own agent) → submit → verdict
+setup → pi (or your own agent) → submit → verdict
 ```
 
 | Action | What it does |
 |---|---|
 | `setup` | Fetches the PR diff and builds the review prompt |
-| `pi-openrouter` | Runs [pi-agent](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) with `deepseek/deepseek-v4.1-flash` on OpenRouter, with read-only tools |
+| `pi` | Runs [pi-agent](https://www.npmjs.com/package/@earendil-works/pi-coding-agent), by default with `deepseek/deepseek-v4.1-flash` on OpenRouter and read-only tools |
 | `submit` | Posts the review as a PR review comment |
 | `verdict` | Fails the check when the review ends with `VERDICT: FAIL`, or has no verdict |
 
@@ -54,10 +54,16 @@ jobs:
           pr-number: ${{ github.event.pull_request.number }}
       - name: Agent review
         id: agent-review
-        uses: primalivet/autoshop2/actions/pi-openrouter@main
+        uses: primalivet/autoshop2/actions/pi@main
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         with:
           prompt: ${{ steps.setup.outputs.prompt }}
-          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+          pi-args: |
+            --provider openrouter
+            --model deepseek/deepseek-v4.1-flash
+            --tools read,grep,find,ls
+            --no-session
       - name: Submit review
         uses: primalivet/autoshop2/actions/submit@main
         with:
@@ -113,12 +119,16 @@ Then use [`review_app_token.yml`](examples/review_app_token.yml).
 | `prompt` | The review prompt. It points the agent at the diff file and asks for the review as its final answer |
 | `diff-file` | Path to the PR diff |
 
-### `pi-openrouter`
+### `pi`
 
 | Input | Required | Description |
 |---|---|---|
 | `prompt` | yes | The prompt |
-| `openrouter-api-key` | yes | OpenRouter API key |
+| `pi-args` | no | Arguments passed to pi. Defaults to `--provider openrouter --model deepseek/deepseek-v4.1-flash --tools read,grep,find,ls --no-session` |
+
+Set the provider's API key in the step's `env:`, e.g. `OPENROUTER_API_KEY` or `ANTHROPIC_API_KEY`. pi reads it from there.
+
+The action always runs pi with `--no-approve`, so project-local code and config from the PR checkout (`.pi/`, `.agents/skills`) never load. Conventions files like `AGENTS.md` do load. Keep `--tools` read-only: the agent reads untrusted PR content.
 
 | Output | Description |
 |---|---|
@@ -141,7 +151,7 @@ Then use [`review_app_token.yml`](examples/review_app_token.yml).
 
 ## Your own agent
 
-Replace `pi-openrouter` with any agent that takes the prompt from `setup` and returns a markdown review, as a string or a file, whose last line is `VERDICT: PASS` or `VERDICT: FAIL`. The prompt already asks for this. See [`review_claude.yml`](examples/review_claude.yml).
+Replace `pi` with any agent that takes the prompt from `setup` and returns a markdown review, as a string or a file, whose last line is `VERDICT: PASS` or `VERDICT: FAIL`. The prompt already asks for this. See [`review_claude.yml`](examples/review_claude.yml).
 
 ## Checks
 

@@ -1,13 +1,20 @@
-name: pi-openrouter
-description: Run pi-agent with read-only tools on an OpenRouter model
+name: pi
+description: Run pi-agent non-interactively, without loading anything from the checkout
+
+# The provider's API key comes from the calling step's env, e.g.
+# OPENROUTER_API_KEY or ANTHROPIC_API_KEY, which pi reads by default.
 
 inputs:
   prompt:
     description: The prompt
     required: true
-  openrouter-api-key:
-    description: OpenRouter API key
-    required: true
+  pi-args:
+    description: Arguments passed to pi, e.g. provider, model and tools. Quote values that contain spaces
+    default: |
+      --provider openrouter
+      --model deepseek/deepseek-v4.1-flash
+      --tools read,grep,find,ls
+      --no-session
 
 outputs:
   file:
@@ -42,16 +49,17 @@ runs:
       id: run
       shell: bash
       env:
-        OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key }}
         PROMPT: ${{ inputs.prompt }}
+        PI_ARGS: ${{ inputs.pi-args }}
       run: |
         # A unique file per run, so two runs in one job don't overwrite each other.
         OUTPUT_FILE=$(mktemp "$RUNNER_TEMP/pi-output-XXXXXX")
-        # Ignore anything the PR checkout could add: project files, AGENTS.md, extensions, skills.
-        pi -p --provider openrouter --model deepseek/deepseek-v4.1-flash \
-          --tools read,grep,find,ls --no-session \
-          --no-approve --no-context-files --no-extensions --no-skills \
-          -- "$PROMPT" | tee "$OUTPUT_FILE"
+        # Split pi-args like a shell would, honouring quotes, but without running anything.
+        args_text=$(printf '%s' "$PI_ARGS" | xargs -r printf '%s\n')
+        mapfile -t args <<< "$args_text"
+        if [[ -z "$args_text" ]]; then args=(); fi
+        # --no-approve: never run project-local code or config (.pi/, .agents/skills) from the PR checkout.
+        pi -p --no-approve "${args[@]}" -- "$PROMPT" > "$OUTPUT_FILE"
         if [[ ! -s "$OUTPUT_FILE" ]]; then
           echo "::error::pi wrote no output"
           exit 1
