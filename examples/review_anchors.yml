@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
       - name: Setup
         id: setup
-        uses: primalivet/autoshop2/actions/setup@feat/composable-actions
+        uses: primalivet/autoshop2/actions/setup@main
         with:
           review: adversarial
           repository: ${{ github.repository }}
@@ -32,20 +32,20 @@ jobs:
       - &agent
         name: Agent review
         id: agent-review
-        uses: primalivet/autoshop2/actions/pi-openrouter@feat/composable-actions
+        uses: primalivet/autoshop2/actions/pi-openrouter@main
         with:
           prompt: ${{ steps.setup.outputs.prompt }}
           openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
       - &submit
         name: Submit review
-        uses: primalivet/autoshop2/actions/submit@feat/composable-actions
+        uses: primalivet/autoshop2/actions/submit@main
         with:
           repository: ${{ github.repository }}
           pr-number: ${{ github.event.pull_request.number }}
           review-file: ${{ steps.agent-review.outputs.file }}
       - &verdict
         name: Check verdict
-        uses: primalivet/autoshop2/actions/verdict@feat/composable-actions
+        uses: primalivet/autoshop2/actions/verdict@main
         with:
           review-file: ${{ steps.agent-review.outputs.file }}
 
@@ -57,7 +57,7 @@ jobs:
       - *checkout
       - name: Setup
         id: setup
-        uses: primalivet/autoshop2/actions/setup@feat/composable-actions
+        uses: primalivet/autoshop2/actions/setup@main
         with:
           review: ci-security
           repository: ${{ github.repository }}
