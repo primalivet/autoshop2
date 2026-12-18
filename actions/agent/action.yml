@@ -38,6 +38,8 @@ runs:
         OUTPUT_FILE: ${{ runner.temp }}/autoshop-review.md
         MODEL_API_KEY: ${{ inputs.model-api-key }}
       run: |
+        # Remove any earlier output, so a script that writes nothing can't pass with a stale review.
+        rm -f "$OUTPUT_FILE"
         # Known risk: RUN_FILE comes from the PR checkout, so a PR can edit the script that reviews it.
         bash "${RUN_FILE:-$GITHUB_ACTION_PATH/default.sh}"
         if [[ ! -s "$OUTPUT_FILE" ]]; then
